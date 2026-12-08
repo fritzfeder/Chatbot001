@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
-  "requestFramePermissions": [],
+  "name": "Parlo — Sprachlern-Chatbot",
+  "description": "Stressfreier Sprachlern-Chatbot für Polnisch, Englisch und Tansania-Swahili auf dem iPad mit lokaler API-Key-Ampel.",
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
