@@ -539,10 +539,10 @@ export default function App() {
           {/* Sub-header metadata line (unboxed, zero pills) */}
           <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h1 className="font-display text-lg sm:text-xl font-semibold text-slate-900 dark:text-slate-100">
+              <h1 className="font-display text-xl sm:text-2xl font-semibold text-slate-900 dark:text-slate-100">
                 {activeLang.nameDe}
               </h1>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                 <span>Niveau {profile.level}</span>
                 <span aria-hidden="true">·</span>
                 <span>Tempo {profile.speechRate.toFixed(2)}×</span>
@@ -551,16 +551,16 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
-              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <div className="flex items-center gap-3 text-sm text-slate-600 dark:text-slate-300">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                 <LightDotIcon color={effectiveLights.text.color} />
                 <span>Text</span>
               </span>
-              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                 <LightDotIcon color={effectiveLights.tts.color} />
                 <span>Hören</span>
               </span>
-              <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                 <LightDotIcon color={effectiveLights.stt.color} />
                 <span>Sprechen</span>
               </span>
@@ -570,8 +570,8 @@ export default function App() {
           {/* Calm Setup Notices (No arrival popup!) */}
           {(!apiConfig.geminiKey.trim() ||
             (profile.language === 'sw-TZ' && effectiveLights.tts.activeEngine === 'none')) && (
-            <div className="px-5 py-3 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="text-xs text-slate-700 dark:text-slate-300 space-y-1">
+            <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-sm text-slate-700 dark:text-slate-300 space-y-1 leading-relaxed">
                 {!apiConfig.geminiKey.trim() && (
                   <p>
                     <span className="font-semibold">Erster Schritt:</span> Hinterlege deinen Gemini API-Key lokal, um das Gespräch zu starten.
@@ -586,7 +586,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setShowKeyModal(true)}
-                className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 self-start sm:self-center"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0 self-start sm:self-center"
               >
                 Keys &amp; Ampel öffnen
               </button>
@@ -620,38 +620,38 @@ export default function App() {
 
           {/* Inline Gentle Error / Notice */}
           {inlineNotice && (
-            <div className="px-4 sm:px-6 py-2.5 bg-amber-50 dark:bg-amber-950/50 border-t border-amber-200 dark:border-amber-900 flex items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
+            <div className="px-4 sm:px-6 py-3 bg-amber-50 dark:bg-amber-950/50 border-t border-amber-200 dark:border-amber-900 flex items-center justify-between gap-3 text-sm text-amber-900 dark:text-amber-200">
               <span>{inlineNotice}</span>
               <button
                 type="button"
                 onClick={() => setInlineNotice(null)}
-                className="min-h-[32px] min-w-[32px] inline-flex items-center justify-center rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/50"
+                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/50"
                 aria-label="Hinweis schließen"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
           )}
 
           {/* Stress-Free Reply Suggestions */}
           {latestSuggestions.length > 0 && !isGenerating && (
-            <div className="px-4 sm:px-6 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
-              <div className="text-[11px] font-medium text-slate-400 dark:text-slate-500 mb-1.5">
+            <div className="px-4 sm:px-6 py-3 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <div className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
                 Ideen zum Antworten (optional antippen)
               </div>
-              <div className="flex gap-2 overflow-x-auto pb-1">
+              <div className="flex gap-2.5 overflow-x-auto pb-1">
                 {latestSuggestions.map((s, idx) => (
                   <button
                     key={idx}
                     type="button"
                     onClick={() => void handleSendText(s.text, 'text')}
-                    className="min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-left transition-colors shrink-0 max-w-[260px]"
+                    className="min-h-[48px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-left transition-colors shrink-0 max-w-[320px]"
                     title={s.germanHint}
                   >
-                    <div className="text-xs font-medium text-slate-800 dark:text-slate-100 truncate">
+                    <div className="text-[15px] sm:text-[16px] font-medium text-slate-900 dark:text-slate-100 leading-snug">
                       {s.text}
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-[13px] sm:text-[14px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
                       {s.germanHint}
                     </div>
                   </button>
@@ -671,7 +671,7 @@ export default function App() {
                 type="button"
                 onClick={() => void handleToggleRecording()}
                 disabled={isGenerating || isTranscribing}
-                className={`min-h-[48px] min-w-[48px] px-3.5 rounded-2xl font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors shrink-0 ${
+                className={`min-h-[52px] min-w-[52px] px-4 rounded-2xl font-medium text-base inline-flex items-center justify-center gap-2 transition-colors shrink-0 ${
                   isRecording
                     ? 'bg-rose-600 text-white hover:bg-rose-700'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700'
@@ -703,14 +703,14 @@ export default function App() {
                         ? 'Sprache wird erkannt…'
                         : `Auf ${activeLang.shortLabel} (oder Deutsch) schreiben…`
                   }
-                  className="w-full min-h-[48px] px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[16px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:opacity-60"
+                  className="w-full min-h-[52px] px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[17px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:opacity-60"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={!inputText.trim() || isGenerating || isRecording || isTranscribing}
-                className="min-h-[48px] min-w-[48px] px-4 rounded-2xl bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-40 inline-flex items-center justify-center transition-colors shrink-0"
+                className="min-h-[52px] min-w-[52px] px-4 rounded-2xl bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-40 inline-flex items-center justify-center transition-colors shrink-0"
                 aria-label="Nachricht senden"
               >
                 <Send className="h-5 w-5" />
