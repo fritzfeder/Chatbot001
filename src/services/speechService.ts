@@ -1,7 +1,7 @@
 import {LANGUAGES} from '../constants/languages';
 import {ApiConfig, LanguageId, LearningProfile} from '../types';
 import {transcribeAudioWithGemini} from './geminiService';
-import {resolveEffectiveLights} from './keyTester';
+import {buildAzureEndpoints, resolveEffectiveLights} from './keyTester';
 
 let activeAudioEl: HTMLAudioElement | null = null;
 let activeAudioUrl: string | null = null;
@@ -93,19 +93,17 @@ async function speakWithAzure(
   const rateStr = `${ratePct >= 0 ? '+' : ''}${ratePct}%`;
 
   const ssml = `<speak version='1.0' xml:lang='${lang.azureSttCode}'><voice name='${voice}'><prosody rate='${rateStr}'>${escapeXml(text)}</prosody></voice></speak>`;
+  const endpoints = buildAzureEndpoints(config.azureRegion);
 
-  const response = await fetch(
-    `https://${encodeURIComponent(config.azureRegion.trim().toLowerCase())}.tts.speech.microsoft.com/cognitiveservices/v1`,
-    {
-      method: 'POST',
-      headers: {
-        'Ocp-Apim-Subscription-Key': config.azureSpeechKey.trim(),
-        'Content-Type': 'application/ssml+xml',
-        'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
-      },
-      body: ssml,
-    }
-  );
+  const response = await fetch(endpoints.ttsUrl, {
+    method: 'POST',
+    headers: {
+      'Ocp-Apim-Subscription-Key': config.azureSpeechKey.replace(/\s+/g, ''),
+      'Content-Type': 'application/ssml+xml',
+      'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+    },
+    body: ssml,
+  });
 
   if (!response.ok) {
     throw new Error(`Azure Sprachausgabe fehlgeschlagen (HTTP ${response.status}).`);
@@ -299,18 +297,15 @@ export async function transcribeRecordedAudio(
   const {wavBlob, base64Wav} = await blobToWav16kMono(audioBlob);
 
   if (engine === 'azure') {
-    const region = config.azureRegion.trim().toLowerCase();
-    const response = await fetch(
-      `https://${encodeURIComponent(region)}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=${encodeURIComponent(lang.azureSttCode)}`,
-      {
-        method: 'POST',
-        headers: {
-          'Ocp-Apim-Subscription-Key': config.azureSpeechKey.trim(),
-          'Content-Type': 'audio/wav; codecs=audio/pcm; samplerate=16000',
-        },
-        body: wavBlob,
-      }
-    );
+    const endpoints = buildAzureEndpoints(config.azureRegion);
+    const response = await fetch(endpoints.sttUrl(lang.azureSttCode), {
+      method: 'POST',
+      headers: {
+        'Ocp-Apim-Subscription-Key': config.azureSpeechKey.replace(/\s+/g, ''),
+        'Content-Type': 'audio/wav; codecs=audio/pcm; samplerate=16000',
+      },
+      body: wavBlob,
+    });
 
     if (!response.ok) {
       throw new Error(`Azure Spracherkennung fehlgeschlagen (HTTP ${response.status}).`);

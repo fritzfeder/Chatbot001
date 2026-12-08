@@ -3,12 +3,74 @@ import {ApiConfig, KeyTestResult, LanguageId, TrafficLightColor} from '../types'
 
 export interface EffectiveLights {
   text: {color: TrafficLightColor; title: string; label: string; detail: string};
-  tts: {color: TrafficLightColor; title: string; label: string; detail: string; activeEngine: 'azure' | 'google' | 'browser' | 'none'};
-  stt: {color: TrafficLightColor; title: string; label: string; detail: string; activeEngine: 'azure' | 'google' | 'browser' | 'gemini-audio' | 'none'};
+  tts: {
+    color: TrafficLightColor;
+    title: string;
+    label: string;
+    detail: string;
+    activeEngine: 'azure' | 'google' | 'browser' | 'none';
+  };
+  stt: {
+    color: TrafficLightColor;
+    title: string;
+    label: string;
+    detail: string;
+    activeEngine: 'azure' | 'google' | 'browser' | 'gemini-audio' | 'none';
+  };
+}
+
+const COMMON_AZURE_REGIONS = [
+  'germanywestcentral',
+  'westeurope',
+  'switzerlandnorth',
+  'northeurope',
+  'francecentral',
+  'uksouth',
+  'swedencentral',
+  'eastus',
+  'eastus2',
+  'westus',
+  'westus2',
+  'centralus',
+];
+
+export function normalizeAzureRegionOrEndpoint(input: string): string {
+  const trimmed = input.trim();
+  if (!trimmed) return '';
+  if (trimmed.includes('.')) {
+    return trimmed.replace(/^https?:\/\//i, '').replace(/\/+$/, '').toLowerCase();
+  }
+  return trimmed.replace(/\s+/g, '').toLowerCase();
+}
+
+export function buildAzureEndpoints(regionOrEndpoint: string): {
+  voicesUrl: string;
+  ttsUrl: string;
+  sttUrl: (langCode: string) => string;
+  displayLabel: string;
+} {
+  const normalized = normalizeAzureRegionOrEndpoint(regionOrEndpoint);
+  if (normalized.includes('.')) {
+    const host = normalized.split('/')[0];
+    return {
+      voicesUrl: `https://${host}/tts/cognitiveservices/voices/list`,
+      ttsUrl: `https://${host}/tts/cognitiveservices/v1`,
+      sttUrl: (langCode: string) =>
+        `https://${host}/stt/speech/recognition/conversation/cognitiveservices/v1?language=${encodeURIComponent(langCode)}`,
+      displayLabel: host,
+    };
+  }
+  return {
+    voicesUrl: `https://${encodeURIComponent(normalized)}.tts.speech.microsoft.com/cognitiveservices/voices/list`,
+    ttsUrl: `https://${encodeURIComponent(normalized)}.tts.speech.microsoft.com/cognitiveservices/v1`,
+    sttUrl: (langCode: string) =>
+      `https://${encodeURIComponent(normalized)}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=${encodeURIComponent(langCode)}`,
+    displayLabel: normalized,
+  };
 }
 
 export async function testGeminiKey(rawKey: string): Promise<KeyTestResult> {
-  const key = rawKey.trim();
+  const key = rawKey.replace(/\s+/g, '');
   if (!key) {
     return {
       status: 'red',
@@ -66,7 +128,7 @@ export async function testGeminiKey(rawKey: string): Promise<KeyTestResult> {
 }
 
 export async function testGoogleSpeechKey(rawKey: string): Promise<KeyTestResult> {
-  const key = rawKey.trim();
+  const key = rawKey.replace(/\s+/g, '');
   if (!key) {
     return {
       status: 'yellow',
@@ -104,57 +166,96 @@ export async function testGoogleSpeechKey(rawKey: string): Promise<KeyTestResult
   }
 }
 
-export async function testAzureSpeechKey(rawKey: string, rawRegion: string): Promise<KeyTestResult> {
-  const key = rawKey.trim();
-  const region = rawRegion.trim().toLowerCase();
+async function probeAzureVoices(key: string, regionOrEndpoint: string): Promise<Response> {
+  const endpoints = buildAzureEndpoints(regionOrEndpoint);
+  return fetch(endpoints.voicesUrl, {
+    method: 'GET',
+    headers: {
+      'Ocp-Apim-Subscription-Key': key,
+    },
+  });
+}
+
+export async function testAzureSpeechKey(
+  rawKey: string,
+  rawRegion: string
+): Promise<{result: KeyTestResult; detectedRegion?: string}> {
+  const key = rawKey.replace(/\s+/g, '');
+  const region = normalizeAzureRegionOrEndpoint(rawRegion);
 
   if (!key) {
     return {
-      status: 'yellow',
-      label: 'Optional',
-      detail: 'Kein Azure-Key hinterlegt. Für Tansania-Swahili (Rehema / Daudi) empfohlen.',
+      result: {
+        status: 'yellow',
+        label: 'Optional',
+        detail: 'Kein Azure-Key hinterlegt. Für Tansania-Swahili (Rehema / Daudi) empfohlen.',
+      },
     };
   }
 
-  if (!region) {
-    return {
-      status: 'red',
-      label: 'Region fehlt',
-      detail: 'Bitte Azure-Region angeben (z. B. westeurope oder germanywestcentral).',
-    };
-  }
+  const primaryRegion = region || 'germanywestcentral';
 
   try {
-    const response = await fetch(
-      `https://${encodeURIComponent(region)}.tts.speech.microsoft.com/cognitiveservices/voices/list`,
-      {
-        method: 'GET',
-        headers: {
-          'Ocp-Apim-Subscription-Key': key,
-        },
-      }
-    );
+    const response = await probeAzureVoices(key, primaryRegion);
 
     if (response.ok) {
       return {
-        status: 'green',
-        label: 'Verbunden',
-        detail: `Azure Speech (${region}) bereit inkl. Tansania-Swahili.`,
-        testedAt: new Date().toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'}),
+        detectedRegion: primaryRegion,
+        result: {
+          status: 'green',
+          label: 'Verbunden',
+          detail: `Azure Speech (${primaryRegion}) bereit inkl. Tansania-Swahili.`,
+          testedAt: new Date().toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'}),
+        },
       };
     }
 
+    // If 401 and user used a region name (not a custom domain URL), automatically probe common Azure regions
+    if (response.status === 401 && !primaryRegion.includes('.')) {
+      const candidates = COMMON_AZURE_REGIONS.filter((r) => r !== primaryRegion);
+      const probeResults = await Promise.all(
+        candidates.map(async (candidate) => {
+          try {
+            const res = await probeAzureVoices(key, candidate);
+            return res.ok ? candidate : null;
+          } catch {
+            return null;
+          }
+        })
+      );
+
+      const matchedRegion = probeResults.find((r) => r !== null);
+      if (matchedRegion) {
+        return {
+          detectedRegion: matchedRegion,
+          result: {
+            status: 'green',
+            label: 'Verbunden',
+            detail: `Region automatisch auf „${matchedRegion}“ korrigiert – Azure Speech inkl. sw-TZ bereit.`,
+            testedAt: new Date().toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'}),
+          },
+        };
+      }
+    }
+
     return {
-      status: 'red',
-      label: 'Ungültig',
-      detail: `Azure lehnte Key oder Region "${region}" ab (HTTP ${response.status}).`,
-      testedAt: new Date().toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'}),
+      result: {
+        status: 'red',
+        label: `Fehler (${response.status})`,
+        detail:
+          response.status === 401
+            ? '401 Unauthorized: Key oder Region/Endpoint passt nicht. Prüfe im Azure-Portal unter „Keys and Endpoint“ die exakte Region (z. B. germanywestcentral) oder trage bei Azure AI Services die Endpunkt-URL (https://….cognitiveservices.azure.com) ein.'
+            : `Azure lehnte die Anfrage ab (HTTP ${response.status}).`,
+        testedAt: new Date().toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'}),
+      },
     };
   } catch {
     return {
-      status: 'red',
-      label: 'Netzwerkfehler',
-      detail: 'Azure Speech Endpoint nicht erreichbar (Region prüfen).',
+      result: {
+        status: 'red',
+        label: 'Netzwerkfehler',
+        detail: 'Azure Speech Endpoint nicht erreichbar (Region oder Endpunkt-URL prüfen).',
+      },
     };
   }
 }
@@ -183,8 +284,11 @@ export function resolveEffectiveLights(
       };
 
   // 2. TTS light
-  const azureReady = Boolean(config.azureSpeechKey.trim() && config.azureRegion.trim()) && config.azureStatus.status !== 'red';
-  const googleReady = Boolean(config.googleSpeechKey.trim()) && config.googleStatus.status !== 'red';
+  const azureReady =
+    Boolean(config.azureSpeechKey.trim() && config.azureRegion.trim()) &&
+    config.azureStatus.status !== 'red';
+  const googleReady =
+    Boolean(config.googleSpeechKey.trim()) && config.googleStatus.status !== 'red';
 
   let tts: EffectiveLights['tts'];
   const preferredTts = config.ttsEngine;
@@ -237,7 +341,7 @@ export function resolveEffectiveLights(
     };
   } else {
     tts = {
-      color: hasBrowserTtsVoice ? 'yellow' : 'yellow',
+      color: 'yellow',
       title: 'Hören',
       label: 'iPad-Standard',
       detail: `Kostenlose Gerätestimme für ${lang.nameDe} aktiv.`,

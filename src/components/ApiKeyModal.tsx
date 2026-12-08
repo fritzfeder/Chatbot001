@@ -99,14 +99,21 @@ export function ApiKeyModal({
 
   const handleTestAzure = async () => {
     setTestingAzure(true);
-    const result = await testAzureSpeechKey(config.azureSpeechKey, config.azureRegion);
-    onUpdateConfig({...config, azureStatus: result});
+    const {result, detectedRegion} = await testAzureSpeechKey(
+      config.azureSpeechKey,
+      config.azureRegion
+    );
+    onUpdateConfig({
+      ...config,
+      azureRegion: detectedRegion ?? config.azureRegion,
+      azureStatus: result,
+    });
     setTestingAzure(false);
   };
 
   const handleTestAll = async () => {
     setTestingAll(true);
-    const [gemRes, gglRes, azRes] = await Promise.all([
+    const [gemRes, gglRes, azOutcome] = await Promise.all([
       testGeminiKey(config.geminiKey),
       testGoogleSpeechKey(config.googleSpeechKey),
       testAzureSpeechKey(config.azureSpeechKey, config.azureRegion),
@@ -115,7 +122,8 @@ export function ApiKeyModal({
       ...config,
       geminiStatus: gemRes,
       googleStatus: gglRes,
-      azureStatus: azRes,
+      azureRegion: azOutcome.detectedRegion ?? config.azureRegion,
+      azureStatus: azOutcome.result,
     });
     setTestingAll(false);
   };
@@ -302,7 +310,7 @@ export function ApiKeyModal({
                 list="azure-region-options"
                 value={config.azureRegion}
                 onChange={(e) => onUpdateConfig({...config, azureRegion: e.target.value})}
-                placeholder="Region (z. B. westeurope)"
+                placeholder="Region (z. B. germanywestcentral) oder Endpunkt-URL"
                 className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
               <datalist id="azure-region-options">
