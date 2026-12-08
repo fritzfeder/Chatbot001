@@ -1,4 +1,4 @@
-import {Check, Eye, EyeOff, Loader2, RefreshCw, ShieldCheck, Trash2, X} from 'lucide-react';
+import {Check, Download, Eye, EyeOff, Loader2, RefreshCw, ShieldCheck, Trash2, X} from 'lucide-react';
 import {useState} from 'react';
 import {LANGUAGES} from '../constants/languages';
 import {
@@ -45,8 +45,40 @@ export function ApiKeyModal({
   const [testingGoogle, setTestingGoogle] = useState(false);
   const [testingAzure, setTestingAzure] = useState(false);
   const [testingAll, setTestingAll] = useState(false);
+  const [downloadNote, setDownloadNote] = useState<string | null>(null);
 
   if (!isOpen) return null;
+
+  const handleDownloadSingleHtml = async () => {
+    setDownloadNote(null);
+    try {
+      let res = await fetch('/parlo-github-index.html');
+      if (!res.ok) {
+        res = await fetch('./index.html');
+      }
+      if (!res.ok) {
+        setDownloadNote('Bitte zuerst einmal bauen (dist/index.html bzw. docs/index.html).');
+        return;
+      }
+      const html = await res.text();
+      if (html.includes('/src/main.tsx')) {
+        setDownloadNote('Hinweis: Im GitHub-Repo liegt die fertige Einzeldatei im Ordner docs/index.html.');
+        return;
+      }
+      const blob = new Blob([html], {type: 'text/html;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'index.html';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setDownloadNote('Fertige index.html heruntergeladen – einfach auf GitHub hochladen!');
+    } catch {
+      setDownloadNote('Download fehlgeschlagen. Alternativ direkt docs/index.html aus dem Repo nutzen.');
+    }
+  };
 
   const lang = LANGUAGES[activeLanguage];
 
@@ -384,24 +416,40 @@ export function ApiKeyModal({
             </div>
           </div>
 
-          {/* Privacy & GitHub Note + Clear Action */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
-            <div className="flex items-start gap-2.5 text-xs text-slate-500 dark:text-slate-400">
-              <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-              <span>
-                Alle Keys liegen nur in deinem Browser (`localStorage`). Für GitHub Pages einfach die einzelne gebaute{' '}
-                <code className="font-mono text-slate-700 dark:text-slate-300">index.html</code> hochladen und auf dem iPad über HTTPS öffnen.
-              </span>
-            </div>
+          {/* Privacy & GitHub Note + Download & Clear Actions */}
+          <div className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 text-xs text-slate-500 dark:text-slate-400">
+                <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <span>
+                  Alle Keys liegen nur in deinem Browser (<code className="font-mono">localStorage</code>). Für GitHub Pages im Repo den Ordner{' '}
+                  <code className="font-mono text-slate-700 dark:text-slate-300">/docs</code> wählen oder die Einzeldatei herunterladen.
+                </span>
+              </div>
 
-            <button
-              type="button"
-              onClick={onClearKeys}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>Keys lokal löschen</span>
-            </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadSingleHtml()}
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>GitHub index.html laden</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onClearKeys}
+                  className="min-h-[44px] px-3.5 py-2 rounded-xl border border-rose-200 dark:border-rose-900 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Keys lokal löschen</span>
+                </button>
+              </div>
+            </div>
+            {downloadNote && (
+              <p className="text-xs text-blue-700 dark:text-blue-300">{downloadNote}</p>
+            )}
           </div>
         </div>
       </div>

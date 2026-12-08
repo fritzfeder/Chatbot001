@@ -12,13 +12,17 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       viteSingleFile(),
-      // Copies src/assets into dist/ if present.
       {
-        name: 'copy-unbundled-src-assets',
+        name: 'singlefile-docs-export',
         apply: 'build',
         closeBundle(error?: Error): void {
-          if (error) {
-            return;
+          if (error) return;
+          const distHtml = path.resolve(__dirname, 'dist/index.html');
+          const docsDir = path.resolve(__dirname, 'docs');
+          const docsHtml = path.resolve(docsDir, 'index.html');
+          if (fs.existsSync(distHtml)) {
+            fs.mkdirSync(docsDir, {recursive: true});
+            fs.copyFileSync(distHtml, docsHtml);
           }
           const distDir = path.resolve(__dirname, 'dist');
           const srcAssets = path.resolve(__dirname, 'src/assets');
@@ -28,6 +32,23 @@ export default defineConfig(() => {
           }
         },
       },
+      {
+        name: 'serve-singlefile-download',
+        configureServer(server) {
+          server.middlewares.use('/parlo-github-index.html', (_req, res, next) => {
+            const docsHtml = path.resolve(__dirname, 'docs/index.html');
+            const distHtml = path.resolve(__dirname, 'dist/index.html');
+            const target = fs.existsSync(docsHtml) ? docsHtml : fs.existsSync(distHtml) ? distHtml : null;
+            if (!target) {
+              next();
+              return;
+            }
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            res.setHeader('Content-Disposition', 'attachment; filename="index.html"');
+            fs.createReadStream(target).pipe(res);
+          });
+        },
+      },
     ],
     resolve: {
       alias: {
@@ -35,7 +56,6 @@ export default defineConfig(() => {
       },
     },
     server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
       hmr: process.env.DISABLE_HMR !== 'true',
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
