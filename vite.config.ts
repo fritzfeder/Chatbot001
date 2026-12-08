@@ -17,15 +17,15 @@ export default defineConfig(() => {
         apply: 'build',
         closeBundle(error?: Error): void {
           if (error) return;
-          const distHtml = path.resolve(__dirname, 'dist/index.html');
-          const docsDir = path.resolve(__dirname, 'docs');
+          const distHtml = path.resolve(import.meta.dirname, 'dist/index.html');
+          const docsDir = path.resolve(import.meta.dirname, 'docs');
           const docsHtml = path.resolve(docsDir, 'index.html');
           if (fs.existsSync(distHtml)) {
             fs.mkdirSync(docsDir, {recursive: true});
             fs.copyFileSync(distHtml, docsHtml);
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -36,8 +36,8 @@ export default defineConfig(() => {
         name: 'serve-singlefile-download',
         configureServer(server) {
           server.middlewares.use('/parlo-github-index.html', (_req, res, next) => {
-            const docsHtml = path.resolve(__dirname, 'docs/index.html');
-            const distHtml = path.resolve(__dirname, 'dist/index.html');
+            const docsHtml = path.resolve(import.meta.dirname, 'docs/index.html');
+            const distHtml = path.resolve(import.meta.dirname, 'dist/index.html');
             const target = fs.existsSync(docsHtml) ? docsHtml : fs.existsSync(distHtml) ? distHtml : null;
             if (!target) {
               next();
@@ -52,7 +52,7 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {

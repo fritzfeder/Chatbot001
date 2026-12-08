@@ -116,10 +116,14 @@ export default function App() {
   // Listen for browser SpeechSynthesis voice list updates on iPad Safari
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const synth = window.speechSynthesis;
+    if (typeof synth.addEventListener !== 'function') return;
     const handleVoices = () => setVoicesVersion((v) => v + 1);
-    window.speechSynthesis.addEventListener('voiceschanged', handleVoices);
+    synth.addEventListener('voiceschanged', handleVoices);
     return () => {
-      window.speechSynthesis.removeEventListener('voiceschanged', handleVoices);
+      if (typeof synth.removeEventListener === 'function') {
+        synth.removeEventListener('voiceschanged', handleVoices);
+      }
     };
   }, []);
 

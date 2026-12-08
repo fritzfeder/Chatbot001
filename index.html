@@ -33,7 +33,36 @@
     />
   </head>
   <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-blue-100 dark:selection:bg-blue-900/50">
-    <div id="root"></div>
+    <div id="root">
+      <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,-apple-system,sans-serif;color:#334155;">
+        <div id="parlo-boot-status" style="max-width:440px;text-align:center;line-height:1.5;">
+          Parlo wird geladen…
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        function showBootError(msg) {
+          var el = document.getElementById('parlo-boot-status');
+          if (el) {
+            el.innerHTML = '<strong>Parlo konnte nicht gestartet werden</strong><br><span style="font-size:14px;color:#64748b;">' + msg + '</span>';
+          }
+        }
+        window.addEventListener('error', function (e) {
+          if (e && e.target && e.target.tagName === 'SCRIPT') {
+            showBootError('Die App-Skripte wurden nicht gefunden. Falls du GitHub Pages nutzt, lade bitte die fertige Einzeldatei aus <code>docs/index.html</code> hoch (nicht die ungebaute Wurzel-<code>index.html</code>).');
+          } else if (e && e.message) {
+            showBootError(e.message);
+          }
+        }, true);
+        setTimeout(function () {
+          var el = document.getElementById('parlo-boot-status');
+          if (el && el.textContent && el.textContent.indexOf('wird geladen') !== -1) {
+            showBootError('Die Anwendung antwortet nicht. Wenn dies auf GitHub Pages passiert, wurde vermutlich die ungebaute <code>index.html</code> statt <code>docs/index.html</code> hochgeladen.');
+          }
+        }, 4000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

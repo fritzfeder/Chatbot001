@@ -61,7 +61,8 @@ export function ApiKeyModal({
         return;
       }
       const html = await res.text();
-      if (html.includes('/src/main.tsx')) {
+      const unbuiltMarker = '/src/' + 'main.tsx';
+      if (html.includes(unbuiltMarker)) {
         setDownloadNote('Hinweis: Im GitHub-Repo liegt die fertige Einzeldatei im Ordner docs/index.html.');
         return;
       }
