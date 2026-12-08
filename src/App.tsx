@@ -32,7 +32,23 @@ import {
   saveChats,
   saveProfile,
 } from './services/storage';
-import {ApiConfig, ChatMessage, LanguageId, LearningProfile, TrafficLightColor} from './types';
+import {
+  formatEurEstimate,
+  formatTokenCount,
+  loadTokenUsage,
+  recordTokenUsage,
+  resetAllTokenUsage,
+  resetTodayTokenUsage,
+  summarizeTokenUsage,
+} from './services/usageTracker';
+import {
+  ApiConfig,
+  ChatMessage,
+  LanguageId,
+  LearningProfile,
+  TokenUsageStore,
+  TrafficLightColor,
+} from './types';
 
 function nowTime(): string {
   return new Date().toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'});
@@ -83,6 +99,7 @@ export default function App() {
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [showMobileSidebar, setShowMobileSidebar] = useState(false);
   const [voicesVersion, setVoicesVersion] = useState(0);
+  const [tokenUsage, setTokenUsage] = useState<TokenUsageStore>(() => loadTokenUsage());
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -141,6 +158,20 @@ export default function App() {
       hasBrowserSpeechRecognition()
     );
   }, [apiConfig, profile.language, voicesVersion]);
+
+  const usageSummary = useMemo(() => summarizeTokenUsage(tokenUsage), [tokenUsage]);
+
+  const handleRecordUsage = useCallback((inputTokens: number, outputTokens: number) => {
+    setTokenUsage((prev) => recordTokenUsage(prev, inputTokens, outputTokens));
+  }, []);
+
+  const handleResetTodayUsage = useCallback(() => {
+    setTokenUsage((prev) => resetTodayTokenUsage(prev));
+  }, []);
+
+  const handleResetAllUsage = useCallback(() => {
+    setTokenUsage(resetAllTokenUsage());
+  }, []);
 
   const updateConfig = useCallback((next: ApiConfig) => {
     setApiConfig(next);
@@ -234,6 +265,7 @@ export default function App() {
 
       try {
         const replyData = await sendTutorMessage(apiConfig.geminiKey, profile, nextHistory, text);
+        handleRecordUsage(replyData.tokenUsage.inputTokens, replyData.tokenUsage.outputTokens);
         const assistantMessage: ChatMessage = {
           id: `assistant-${Date.now()}`,
           role: 'assistant',
@@ -269,6 +301,7 @@ export default function App() {
       activeMessages,
       apiConfig.geminiKey,
       effectiveLights.tts.activeEngine,
+      handleRecordUsage,
       handleSpeakMessage,
       isGenerating,
       profile,
@@ -422,7 +455,8 @@ export default function App() {
             blob,
             apiConfig,
             profile,
-            sttEngine as 'azure' | 'google' | 'gemini-audio'
+            sttEngine as 'azure' | 'google' | 'gemini-audio',
+            (usage) => handleRecordUsage(usage.inputTokens, usage.outputTokens)
           );
           if (!transcript) {
             setInlineNotice('Ich konnte leider nichts verstehen. Versuch es einfach noch einmal.');
@@ -530,6 +564,9 @@ export default function App() {
               onChangeProfile={updateProfile}
               onResetChat={handleResetChat}
               onSelectLanguage={handleSelectLanguage}
+              usageSummary={usageSummary}
+              onResetTodayUsage={handleResetTodayUsage}
+              onResetAllUsage={handleResetAllUsage}
             />
           </div>
         </aside>
@@ -548,6 +585,15 @@ export default function App() {
                 <span>Tempo {profile.speechRate.toFixed(2)}×</span>
                 <span aria-hidden="true">·</span>
                 <span>{profile.showTips ? 'Sanfte Tipps aktiv' : 'Tipps ausgeblendet'}</span>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => setShowMobileSidebar(true)}
+                  className="lg:pointer-events-none underline decoration-slate-300 dark:decoration-slate-700 lg:no-underline tabular-nums hover:text-slate-800 dark:hover:text-slate-200"
+                  title="Token & Kostenschätzung anzeigen"
+                >
+                  Heute: {formatTokenCount(usageSummary.today.totalTokens)} Token ({formatEurEstimate(usageSummary.today.estimatedCostEur)})
+                </button>
               </div>
             </div>
 
@@ -748,6 +794,9 @@ export default function App() {
               onChangeProfile={updateProfile}
               onResetChat={handleResetChat}
               onSelectLanguage={handleSelectLanguage}
+              usageSummary={usageSummary}
+              onResetTodayUsage={handleResetTodayUsage}
+              onResetAllUsage={handleResetAllUsage}
             />
           </div>
         </div>

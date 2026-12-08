@@ -67,3 +67,20 @@ export interface ChatMessage {
   inputSource?: 'text' | 'voice';
   isError?: boolean;
 }
+
+export interface DailyTokenBucket {
+  inputTokens: number;
+  outputTokens: number;
+  requests: number;
+}
+
+export type TokenUsageStore = Record<string, DailyTokenBucket>;
+
+export interface UsagePeriodSummary {
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  requests: number;
+  estimatedCostEur: number;
+}
+

@@ -1,4 +1,5 @@
 import {Moon, RotateCcw, Sun, Volume2} from 'lucide-react';
+import {useState} from 'react';
 import {
   ALL_LANGUAGE_IDS,
   CEFR_LEVELS,
@@ -6,13 +7,21 @@ import {
   PRIMARY_LANGUAGE_IDS,
   SCENARIOS,
 } from '../constants/languages';
-import {CefrLevel, LanguageId, LearningProfile, ScenarioId} from '../types';
+import {formatEurEstimate, formatTokenCount} from '../services/usageTracker';
+import {CefrLevel, LanguageId, LearningProfile, ScenarioId, UsagePeriodSummary} from '../types';
 
 interface SidebarControlsProps {
   profile: LearningProfile;
   onChangeProfile: (next: LearningProfile) => void;
   onResetChat: () => void;
   onSelectLanguage: (langId: LanguageId) => void;
+  usageSummary: {
+    today: UsagePeriodSummary;
+    week: UsagePeriodSummary;
+    year: UsagePeriodSummary;
+  };
+  onResetTodayUsage: () => void;
+  onResetAllUsage: () => void;
 }
 
 export function SidebarControls({
@@ -20,7 +29,11 @@ export function SidebarControls({
   onChangeProfile,
   onResetChat,
   onSelectLanguage,
+  usageSummary,
+  onResetTodayUsage,
+  onResetAllUsage,
 }: SidebarControlsProps) {
+  const [confirmingReset, setConfirmingReset] = useState(false);
   const activeLang = LANGUAGES[profile.language];
   const secondaryLanguages = ALL_LANGUAGE_IDS.filter((id) => !PRIMARY_LANGUAGE_IDS.includes(id));
 
@@ -208,6 +221,82 @@ export function SidebarControls({
             className="h-5 w-5 rounded accent-blue-600"
           />
         </label>
+      </div>
+
+      {/* Token & Cost Estimation */}
+      <div className="space-y-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            Token &amp; Kostenschätzung
+          </span>
+          {!confirmingReset && (
+            <button
+              type="button"
+              onClick={() => setConfirmingReset(true)}
+              disabled={usageSummary.year.totalTokens === 0}
+              className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 disabled:opacity-40 transition-colors"
+            >
+              Zurücksetzen
+            </button>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 bg-slate-50/70 dark:bg-slate-950/50">
+          {[
+            {label: 'Heute', data: usageSummary.today},
+            {label: 'Woche', data: usageSummary.week},
+            {label: 'Jahr', data: usageSummary.year},
+          ].map((row) => (
+            <div key={row.label} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-slate-700 dark:text-slate-300">{row.label}</span>
+              <div className="text-right tabular-nums">
+                <span className="text-slate-500 dark:text-slate-400">
+                  {formatTokenCount(row.data.totalTokens)} Token
+                </span>
+                <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
+                <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  {formatEurEstimate(row.data.estimatedCostEur)}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {confirmingReset ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                onResetTodayUsage();
+                setConfirmingReset(false);
+              }}
+              className="flex-1 min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+            >
+              Nur heute
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onResetAllUsage();
+                setConfirmingReset(false);
+              }}
+              className="flex-1 min-h-[38px] px-2.5 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-medium hover:bg-rose-700 whitespace-nowrap"
+            >
+              Alles löschen
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmingReset(false)}
+              className="min-h-[38px] px-2.5 py-1.5 rounded-lg text-xs text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 whitespace-nowrap"
+            >
+              Abbrechen
+            </button>
+          </div>
+        ) : (
+          <p className="text-[11px] text-slate-400 dark:text-slate-500 leading-relaxed">
+            Schätzung nach Gemini-Flash-Tarif (im kostenlosen Free Tier 0,00 €).
+          </p>
+        )}
       </div>
 
       {/* Theme & Reset */}

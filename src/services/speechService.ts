@@ -1,6 +1,6 @@
 import {LANGUAGES} from '../constants/languages';
 import {ApiConfig, LanguageId, LearningProfile} from '../types';
-import {transcribeAudioWithGemini} from './geminiService';
+import {GeminiTokenUsage, transcribeAudioWithGemini} from './geminiService';
 import {buildAzureEndpoints, resolveEffectiveLights} from './keyTester';
 
 let activeAudioEl: HTMLAudioElement | null = null;
@@ -291,7 +291,8 @@ export async function transcribeRecordedAudio(
   audioBlob: Blob,
   config: ApiConfig,
   profile: LearningProfile,
-  engine: 'azure' | 'google' | 'gemini-audio'
+  engine: 'azure' | 'google' | 'gemini-audio',
+  onGeminiUsage?: (usage: GeminiTokenUsage) => void
 ): Promise<string> {
   const lang = LANGUAGES[profile.language];
   const {wavBlob, base64Wav} = await blobToWav16kMono(audioBlob);
@@ -346,5 +347,5 @@ export async function transcribeRecordedAudio(
     return transcript.trim();
   }
 
-  return transcribeAudioWithGemini(config.geminiKey, base64Wav, 'audio/wav', profile);
+  return transcribeAudioWithGemini(config.geminiKey, base64Wav, 'audio/wav', profile, onGeminiUsage);
 }

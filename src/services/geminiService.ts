@@ -1,11 +1,34 @@
 import {CEFR_LEVELS, LANGUAGES, SCENARIOS} from '../constants/languages';
 import {ChatMessage, GentleTip, LearningProfile, ReplySuggestion} from '../types';
 
+export interface GeminiTokenUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export interface GeminiTutorResponse {
   reply: string;
   translationDe: string;
   gentleTip: GentleTip | null;
   suggestions: ReplySuggestion[];
+  tokenUsage: GeminiTokenUsage;
+}
+
+function extractUsageMetadata(
+  data: {usageMetadata?: {promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number}},
+  fallbackPromptChars: number,
+  fallbackOutputChars: number
+): GeminiTokenUsage {
+  const meta = data?.usageMetadata;
+  if (meta && (typeof meta.promptTokenCount === 'number' || typeof meta.candidatesTokenCount === 'number')) {
+    const inputTokens = meta.promptTokenCount ?? 0;
+    const outputTokens = (meta.candidatesTokenCount ?? 0) + (meta.thoughtsTokenCount ?? 0);
+    return {inputTokens, outputTokens};
+  }
+  return {
+    inputTokens: Math.ceil(fallbackPromptChars / 4),
+    outputTokens: Math.ceil(fallbackOutputChars / 4),
+  };
 }
 
 const RESPONSE_SCHEMA = {
@@ -137,12 +160,18 @@ export async function sendTutorMessage(
     throw new Error('Gemini hat eine leere Antwort zurückgegeben.');
   }
 
-  const parsed = JSON.parse(rawText) as GeminiTutorResponse;
+  const parsed = JSON.parse(rawText) as Omit<GeminiTutorResponse, 'tokenUsage'>;
+  const promptCharCount =
+    systemInstruction.length +
+    recentHistory.reduce((sum, item) => sum + item.parts[0].text.length, 0) +
+    userText.length;
+
   return {
     reply: parsed.reply ?? '',
     translationDe: parsed.translationDe ?? '',
     gentleTip: parsed.gentleTip ?? null,
     suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions.slice(0, 3) : [],
+    tokenUsage: extractUsageMetadata(data, promptCharCount, rawText.length),
   };
 }
 
@@ -150,7 +179,8 @@ export async function transcribeAudioWithGemini(
   apiKey: string,
   base64Audio: string,
   mimeType: string,
-  profile: LearningProfile
+  profile: LearningProfile,
+  onUsage?: (usage: GeminiTokenUsage) => void
 ): Promise<string> {
   const key = apiKey.trim();
   if (!key) {
@@ -191,5 +221,9 @@ export async function transcribeAudioWithGemini(
   }
 
   const data = await response.json();
-  return (data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '').trim();
+  const transcript = (data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '').trim();
+  if (onUsage) {
+    onUsage(extractUsageMetadata(data, 400, transcript.length));
+  }
+  return transcript;
 }
